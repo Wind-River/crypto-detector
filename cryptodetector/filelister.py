@@ -23,6 +23,7 @@ import glob
 import tempfile
 import time
 import os
+import stat
 from os.path import join, relpath, basename, abspath, exists, isfile, \
     isdir, dirname, normpath, islink
 from os import pardir, makedirs, walk, remove
@@ -282,6 +283,11 @@ class FileLister():
                 full_path = abspath(join(dirpath, filename))
                 if islink(full_path):
                     Output.print_warning("Skipping symbolic link: " + full_path)
+                    continue
+
+                # FIFOs, sockets and devices are not source files; opening a FIFO blocks forever
+                if not stat.S_ISREG(os.lstat(full_path).st_mode):
+                    Output.print_warning("Skipping non-regular file: " + full_path)
                     continue
 
                 archive_type = FileLister.archive_type(full_path)

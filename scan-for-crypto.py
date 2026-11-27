@@ -44,6 +44,7 @@ if __name__ == '__main__':
         Output.print_error(str(expn))
         if log_output_directory: Logger.write_log_files(log_output_directory)
         FileLister.cleanup_all_tmp_files()
+        sys.exit(1)
 
     except KeyboardInterrupt:
         FileLister.cleanup_all_tmp_files()
@@ -53,3 +54,4 @@ if __name__ == '__main__':
         Output.print_error("Unhandled exception.\n\n" + str(traceback.format_exc()))
         if log_output_directory: Logger.write_log_files(log_output_directory)
         FileLister.cleanup_all_tmp_files()
+        sys.exit(1)

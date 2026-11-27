@@ -17,11 +17,16 @@ import json
 import os
 import configparser
 from cryptodetector import Language
+from cryptodetector.output import Output
 from cryptodetector.exceptions import InvalidKeywordList
 
 class Regex(object):
     """Class for searching file contents for keywords using regular expressions
     """
+
+    # set by CryptoDetector; shared by all Regex instances
+    max_line_length = None
+    current_file = None
     def __init__(self, ignore_case=False, ignore_evidence_types=[], whole_words=False):
         self.keywords = {}
         self.match_specs = {}
@@ -223,6 +228,13 @@ class Regex(object):
         chars_searched = 0
         lines = content.split("\n")
         for line in lines:
+            if Regex.max_line_length and len(line) > Regex.max_line_length:
+                Output.print_warning("Skipping line " + str(line_number + 1) + " (" \
+                    + str(len(line)) + " characters, over max_line_length) in " \
+                    + str(Regex.current_file))
+                chars_searched += len(line) + 1
+                line_number += 1
+                continue
             for match in re.finditer(found_regex[:-1], line, flags=self.flags):
                 match_dict = {
                     "matched_text": line[match.start(): match.end()],

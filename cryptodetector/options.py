@@ -39,6 +39,8 @@ class Options():
             "log": False,
             "pretty": False,
             "stop_after": None,
+            "max_file_size": None,
+            "max_line_length": None,
             "verbose": False,
             "quick": False,
             "source_files_only": False,
@@ -66,6 +68,12 @@ class Options():
 
             "stop_after": "Stop the search in a package after finding matches in this many of its" \
                 + " files.",
+
+            "max_file_size": "Skip files larger than this many bytes (after decompression of " \
+                + "nested archives). A warning is printed for each skipped file. Default: no limit.",
+
+            "max_line_length": "Do not search lines longer than this many characters. A warning is " \
+                + "printed for each skipped line. Default: no limit.",
 
             "verbose": "Verbosely process files and print out information during the search.",
 

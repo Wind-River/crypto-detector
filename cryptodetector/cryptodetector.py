@@ -23,7 +23,7 @@ import re
 import time
 import platform
 from cryptodetector import Method, MethodFactory, Language, Output, FileLister, Logger, \
-    CryptoOutput
+    CryptoOutput, Regex
 from cryptodetector.exceptions import InvalidOptionsException, FileWriteException, \
     InvalidMethodException, FailedFileRead
 
@@ -68,6 +68,11 @@ class CryptoDetector(object):
         self.skip_output = skip_output
         self.current_package = None
         self.stop_after = None
+        self.max_file_size = CryptoDetector.positive_int_option("max_file_size", \
+            options.get("max_file_size"))
+        # shared with Regex, which has no reference back to this object
+        Regex.max_line_length = CryptoDetector.positive_int_option("max_line_length", \
+            options.get("max_line_length"))
 
         if stop_after:
             try:
@@ -199,12 +204,14 @@ class CryptoDetector(object):
                     self.quick_scan_result[package_name] = False
 
                 for file_path in file_list:
-                    content, language = self.read_file(file_path["physical_path"])
+                    Regex.current_file = file_path["display_path"]
+                    content, language = self.read_file(file_path["physical_path"], \
+                        file_path["display_path"])
 
                     if content is None:
-                        raise FailedFileRead("Failed to open the file '" + file_path["display_path"] \
-                            + "' to read its contents. Please run the scan with --log and open the log" \
-                            + " file for details of this error.")
+                        # one unreadable file must not abort the whole package
+                        Output.print_warning("Skipping unreadable file " + file_path["display_path"])
+                        continue
 
                     if isinstance(content, str):
                         encoded_content = codecs.encode(content, "utf-8")
@@ -522,17 +529,39 @@ class CryptoDetector(object):
 
         return content
 
-    def read_file(self, path):
+    @staticmethod
+    def positive_int_option(name, value):
+        """Convert an optional limit to a positive int, or None when it is not set"""
+        if not value:
+            return None
+        try:
+            number = int(value)
+        except ValueError:
+            raise InvalidOptionsException("Invalid " + name + " value: '" + str(value) + "'.")
+        if number < 1:
+            raise InvalidOptionsException(name + " should be a positive integer.")
+        return number
+
+    def read_file(self, path, display_path=None):
         """Reads a file at the given path to return its content and language
 
         Args:
             path: (string) file path
+            display_path: (string) path used in warnings, defaults to path
 
         Returns:
             tuple (file content, language) file content is either a str or bytes array depending
                 on whether or not it is binary.
         """
         content = None
+
+        if self.max_file_size:
+            size = os.path.getsize(path)
+            if size > self.max_file_size:
+                Output.print_warning("Skipping file " + (display_path or path) + " (" \
+                    + CryptoDetector.human_readable_filesize(size) + ", over max_file_size)")
+                self.package_binary_bytes += size
+                return "", Language.Binary
 
         filename, file_extension = os.path.splitext(path)
         file_extension = file_extension.split(".")[-1].lower()
